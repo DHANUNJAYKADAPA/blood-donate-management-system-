@@ -1,15 +1,30 @@
-<!-- accept.html -->
-
-<html>
-  <head>
-    <title>Blood Group Search</title>
-  </head>
-  <body>
-    <h1>Blood Group Search</h1>
-    <form action="acceptor.php" method="post" align="center">
-      <label for="bloodGroup">Enter Blood Group:</label>
-      <input type="text" id="bloodGroup" name="bloodGroup" required>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blood Group Search</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>Search available donors</h1>
+    <form action="acceptor.php" method="post">
+      <label for="bloodGroup">Blood group</label>
+      <select id="bloodGroup" name="bloodGroup" required>
+        <option value="">Select a blood group</option>
+        <option value="A+">A+</option>
+        <option value="A-">A-</option>
+        <option value="B+">B+</option>
+        <option value="B-">B-</option>
+        <option value="AB+">AB+</option>
+        <option value="AB-">AB-</option>
+        <option value="O+">O+</option>
+        <option value="O-">O-</option>
+      </select>
       <button type="submit">Search</button>
     </form>
-  </body>
+    <p><a href="bloodhome.html">Home</a> · <a href="blood.html">Register as donor</a></p>
+  </main>
+</body>
 </html>

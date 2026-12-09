@@ -1,73 +1,18 @@
- Create tables
-CREATE TABLE donors (
-  id INT PRIMARY KEY,
-  name VARCHAR(50),
-  blood_type VARCHAR(10),
-  email VARCHAR(20),
-  contactnumber INT(10), 
-  availability VARCHAR(10) DEFAULT 'yes',
-  last_donation_date DATE
-);
+CREATE DATABASE IF NOT EXISTS blood_donation_system
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 
+USE blood_donation_system;
 
-
--- Create triggers
-CREATE TRIGGER update_donors_trigger
-AFTER INSERT ON donations
-FOR EACH ROW
-BEGIN
-    UPDATE donors
-    SET availability = 'no', last_donation_date = NEW.donation_date
-    WHERE id = NEW.donor_id;
-END;
-
-CREATE TRIGGER update_acceptors_trigger
-AFTER INSERT ON donations
-FOR EACH ROW
-BEGIN
-    UPDATE acceptors
-    SET blood_group_needed = NULL
-    WHERE id = NEW.acceptor_id;
-END;
-
-CREATE TRIGGER update_donors_trigger_on_delete
-AFTER DELETE ON donations
-FOR EACH ROW
-BEGIN
-    UPDATE donors
-    SET availability = 'yes'
-    WHERE id = OLD.donor_id;
-END;
-
-CREATE TRIGGER update_acceptors_trigger_on_delete
-AFTER DELETE ON donations
-FOR EACH ROW
-BEGIN
-    UPDATE acceptors
-    SET blood_group_needed = OLD.blood_type
-    WHERE id = OLD.acceptor_id;
-END;
-
--- Create event to update donated record after 6 months
-CREATE EVENT update_donated_record
-ON SCHEDULE EVERY 1 DAY
-STARTS CURRENT_TIMESTAMP
-ENDS '2030-12-31 23:59:59'
-DO
-BEGIN
-    UPDATE donors
-    SET availability = 'yes'
-    WHERE availability = 'no' AND DATEDIFF(CURRENT_DATE, last_donation_date) >= 180;
-END;
-
--- Create trigger to update availability and is_active columns
-CREATE TRIGGER update_availability_trigger
-AFTER UPDATE OF availability ON donors
-FOR EACH ROW
-BEGIN
-    IF NEW.availability = 'yes' THEN
-        UPDATE donations
-        SET is_active = 0
-        WHERE donor_id = NEW.id;
-    END IF;
-END;
+CREATE TABLE IF NOT EXISTS donors (
+  id INT UNSIGNED NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  blood_type VARCHAR(3) NOT NULL,
+  contactnumber VARCHAR(32) NOT NULL,
+  availability ENUM('yes', 'no') NOT NULL DEFAULT 'yes',
+  last_donation_date DATE NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_donors_blood_type_availability (blood_type, availability)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

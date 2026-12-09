@@ -1,52 +1,59 @@
 <?php
-// Configuration
-$db_host = 'localhost';
-$db_username = 'root';
-$db_password = '';
-$db_name = 'blood_donation_system';
+require_once __DIR__ . '/db.php';
 
-// Create connection
-$conn = new mysqli($db_localhost, $db_dhanunjay, $db_Dhanunjay@1234, $db_blood_donation_system);
-
-// Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
-
-// Get form data
-$donorID = $_POST['donorID'];
-$name = $_POST['name'];
-$email = $_POST['email'];
-$bloodType = $_POST['bloodType'];
-$contact = $_POST['contact'];
-
-// Validate user input data
-if (empty($donorID) || empty($name) || empty($email) || empty($bloodType) || empty($contact)) {
-    echo "Please fill in all fields.";
+function respond(string $message, bool $success = false, int $status = 200): never
+{
+    http_response_code($status);
+    $safeMessage = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $title = $success ? 'Registration complete' : 'Registration error';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $title . '</title><link rel="stylesheet" href="style.css"></head><body><main class="card"><h1>' . $title . '</h1><p>' . $safeMessage . '</p><p><a href="blood.html">Return to donor registration</a></p></main></body></html>';
     exit;
 }
 
-// Check if donor ID already exists
-$sql = "SELECT * FROM donors WHERE donorID = ?";
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("s", $donorID);
-$stmt->execute();
-$result = $stmt->get_result();
-if ($result->num_rows > 0) {
-    echo "Donor ID already exists.";
-    exit;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    respond('Please submit the donor registration form.', false, 405);
 }
 
-// Insert data into database
-$sql = "INSERT INTO donors (donorID, name, email, bloodType, contact) VALUES (?, ?, ?, ?, ?)";
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("sssss", $donorID, $name, $email, $bloodType, $contact);
-$stmt->execute();
+$donorId = trim($_POST['donorID'] ?? '');
+$name = trim($_POST['name'] ?? '');
+$email = trim($_POST['email'] ?? '');
+$bloodType = trim($_POST['bloodType'] ?? '');
+$contact = trim($_POST['contact'] ?? '');
+$availability = trim($_POST['availability'] ?? 'yes');
+$allowedBloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
-// Close statement and connection
-$stmt->close();
-$conn->close();
+if ($donorId === '' || !ctype_digit($donorId) || (int)$donorId < 1) {
+    respond('Donor ID must be a positive whole number.', false, 400);
+}
+if ($name === '' || mb_strlen($name) > 100) {
+    respond('Please enter a name of at most 100 characters.', false, 400);
+}
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+    respond('Please enter a valid email address (maximum 254 characters).', false, 400);
+}
+if (!in_array($bloodType, $allowedBloodTypes, true)) {
+    respond('Please select a valid blood type.', false, 400);
+}
+if ($contact === '' || strlen($contact) > 32) {
+    respond('Please enter a contact number of at most 32 characters.', false, 400);
+}
+if (!in_array($availability, ['yes', 'no'], true)) {
+    respond('Please select whether you are currently available.', false, 400);
+}
 
-
-exit;
-?>
+try {
+    $stmt = $conn->prepare('INSERT INTO donors (id, name, email, blood_type, contactnumber, availability) VALUES (?, ?, ?, ?, ?, ?)');
+    $id = (int)$donorId;
+    $stmt->bind_param('isssss', $id, $name, $email, $bloodType, $contact, $availability);
+    $stmt->execute();
+    $stmt->close();
+    $conn->close();
+    respond('Your donor details have been saved successfully.', true);
+} catch (mysqli_sql_exception $e) {
+    error_log('Donor registration failed: ' . $e->getMessage());
+    if ((int)$e->getCode() === 1062) {
+        respond('That donor ID is already registered. Please use a different ID.', false, 409);
+    }
+    respond('We could not save your details. Please check the database setup and try again.', false, 500);
+}
